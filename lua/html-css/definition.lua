@@ -83,7 +83,7 @@ function definition.setup(opts, bufnr)
 
         if not get_selector(word) then
             if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/definition" }) > 0 then
-                vim.lsp.buf.hover()
+                vim.lsp.buf.definition()
             else
                 vim.notify("html-css: no definition info for " .. word, vim.log.levels.INFO)
             end
