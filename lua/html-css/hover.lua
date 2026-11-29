@@ -68,10 +68,13 @@ function hover.setup(opts, bufnr)
     bufnr = bufnr or 0
     vim.keymap.set("n", opts.bind, function()
         local word = vim.fn.expand("<cword>")
+
         if not get_block(word, opts) then
-            -- TODO FIXME - if current buffer doesn't have any lsp attached then we are fckt
-            -- i need to find out a fallback
-            vim.lsp.buf.hover()
+            if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/hover" }) > 0 then
+                vim.lsp.buf.hover()
+            else
+                vim.notify("html-css: no hover info for " .. word, vim.log.levels.INFO)
+            end
         end
     end, { silent = true, buffer = bufnr, desc = "html-css: hover" })
 end

@@ -81,11 +81,12 @@ function definition.setup(opts, bufnr)
     vim.keymap.set("n", opts.bind, function()
         local word = vim.fn.expand("<cword>")
 
-        -- if not found selector fall back to the default lps definition
         if not get_selector(word) then
-            -- TODO FIXME - if current buffer doesn't have any lsp attached then we are fckt
-            -- i need to find out a fallback
-            vim.lsp.buf.definition()
+            if #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/definition" }) > 0 then
+                vim.lsp.buf.hover()
+            else
+                vim.notify("html-css: no definition info for " .. word, vim.log.levels.INFO)
+            end
         end
     end, { silent = true, buffer = bufnr, desc = "html-css: definition" })
 end
