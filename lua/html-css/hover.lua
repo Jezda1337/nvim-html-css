@@ -38,14 +38,9 @@ local function get_block(word, opts)
     local selectors = context == "id" and cache:get_ids(bufnr) or (context == "class" and cache:get_classes(bufnr))
 
     if selectors then
-        local content = {}
-        for _, item in pairs(selectors) do
-            if item.label == word then
-                table.insert(content, u.format_css(item))
-            end
-        end
-
-        if #content > 0 then
+        local md = u.group_docs(selectors, word, vim.api.nvim_buf_get_name(bufnr))
+        if md ~= "" then
+            ---@type vim.lsp.util.open_floating_preview.Opts
             local win_opts = {
                 max_height = math.floor(WIDE_HEIGHT * (WIDE_HEIGHT / vim.o.lines)),
                 max_width = math.floor((WIDE_HEIGHT * 2) * (vim.o.columns / (WIDE_HEIGHT * 2 * 16 / 9))),
@@ -53,7 +48,7 @@ local function get_block(word, opts)
                 relative = opts.position,
                 border = opts.border,
             }
-            vim.lsp.util.open_floating_preview(content, "markdown", win_opts)
+            vim.lsp.util.open_floating_preview(vim.split(md, "\n"), "markdown", win_opts)
             return true
         end
     end

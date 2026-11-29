@@ -111,43 +111,37 @@ local function create_server(dispatchers)
                 items = cache:get_ids(bufnr)
             end
 
-            local seen = {}
-            local completion_items = {}
+            local bufname = vim.api.nvim_buf_get_name(bufnr)
+            local rank = { inline = "0", ["local"] = "1", remote = "2" }
+            local seen, completion_items = {}, {}
 
             for _, item in ipairs(items) do
-                local documentation = utils.format_css(item)
+                local vendor = utils.get_vendor(item.source_name, bufname)
+                local key = item.label .. "::" .. vendor
+                local doc = utils.format_css(item)
 
-                local key = item.label .. "::" .. (item.source_name or "unknown")
-
-                if not seen[key] then
+                if seen[key] then
+                    table.insert(seen[key].docs, doc)
+                else
+                    local group = vendor == "inline" and "inline" or (item.source_type or "remote")
                     local ci = {
                         label = item.label,
-                        kind = 21, -- CompletionItemKind.Constant
-                        detail = item.source_name and ("🠖 " .. utils.get_source_name(item.source_name))
-                            or "[Unknown]",
-                        docs = { documentation },
+                        kind = 21,
+                        detail = vendor,
+                        labelDetails = { description = vendor },
+                        docs = { doc },
                         insertText = item.label,
                         filterText = item.label,
-                        sortText = item.label,
-                        data = {
-                            source_name = item.source_name,
-                            source_type = item.source_type or "unknown",
-                        },
+                        sortText = (rank[group] or "3") .. vendor .. " " .. item.label,
+                        data = { source_name = item.source_name, source_type = item.source_type },
                     }
                     seen[key] = ci
                     table.insert(completion_items, ci)
-                else
-                    table.insert(seen[key].docs, documentation)
-                    -- detail stays as the original source name, which is correct since they are grouped by source
                 end
             end
 
-            -- Join documentation parts
             for _, ci in ipairs(completion_items) do
-                ci.documentation = {
-                    kind = "markdown",
-                    value = table.concat(ci.docs, "\n\n"),
-                }
+                ci.documentation = { kind = "markdown", value = table.concat(ci.docs, "\n\n---\n\n") }
                 ci.docs = nil
             end
 
@@ -271,25 +265,14 @@ local function create_server(dispatchers)
                 items = cache:get_ids(bufnr)
             end
 
-            local docs = {}
-            for _, item in ipairs(items) do
-                if item.label == word then
-                    table.insert(docs, utils.format_css(item))
-                end
-            end
-
-            if #docs == 0 then
+            local value = utils.group_docs(items, word, vim.api.nvim_buf_get_name(bufnr))
+            if value == "" then
                 callback(nil, nil)
                 return true, 1
             end
 
             vim.schedule(function()
-                callback(nil, {
-                    contents = {
-                        kind = "markdown",
-                        value = table.concat(docs, "\n\n---\n\n"), -- Separate multiple definitions with a horizontal rule
-                    },
-                })
+                callback(nil, { contents = { kind = "markdown", value = value } })
             end)
         elseif method == "shutdown" then
             callback(nil, nil)

@@ -143,7 +143,7 @@ end
 
 utils.format_css = function(item)
     local css = item.block
-    
+
     -- Extract selector and body
     local selector = item.label
     local body = css:match("{(.*)}") or ""
@@ -190,7 +190,7 @@ utils.format_css = function(item)
 
     local prefix = (item.type == "id") and "#" or "."
     local selector_line = prefix .. selector .. " {"
-    
+
     local css_code = table.concat({
         selector_line,
         table.concat(formatted_rules, "\n"),
@@ -207,6 +207,55 @@ utils.format_css = function(item)
         css_code,
         "```",
     }, "\n")
+end
+
+---@param path string
+---@param bufname string|nil current buffer's file, to label inline styles
+utils.get_vendor = function(path, bufname)
+    if not path then return "unknown" end
+    if bufname and path == bufname then return "inline" end
+    if utils.is_remote(path) then
+        -- jsdelivr / unpkg: .../npm/<pkg>@<ver>/...  or  unpkg.com/<pkg>@<ver>/...
+        local pkg, ver = path:match("/npm/(@?[^@/]+/?[^@/]*)@([^/]+)/")
+        if not pkg then pkg, ver = path:match("unpkg%.com/(@?[^@/]+/?[^@/]*)@([^/]+)/") end
+        -- cdnjs: /ajax/libs/<pkg>/<ver>/...
+        if not pkg then pkg, ver = path:match("/ajax/libs/([^/]+)/([^/]+)/") end
+        if pkg then return pkg .. " " .. ver end
+        return path:match("^https?://([^/]+)") or path -- fall back to the host
+    end
+    return vim.fn.fnamemodify(path, ":~:.") -- local file, relative to cwd
+end
+
+---@param items table[] selectors from the cache
+---@param word string class/id under the cursor
+---@param bufname string|nil
+---@return string markdown ("" if nothing matched)
+utils.group_docs = function(items, word, bufname)
+    local rank = { inline = 0, ["local"] = 1, remote = 2 }
+    local groups, order = {}, {}
+
+    for _, item in ipairs(items) do
+        if item.label == word then
+            local vendor = utils.get_vendor(item.source_name, bufname)
+            if not groups[vendor] then
+                local kind = vendor == "inline" and "inline" or (item.source_type or "remote")
+                groups[vendor] = { rank = rank[kind] or 3, vendor = vendor, docs = {} }
+                table.insert(order, groups[vendor])
+            end
+            table.insert(groups[vendor].docs, utils.format_css(item))
+        end
+    end
+
+    table.sort(order, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.vendor < b.vendor
+    end)
+
+    local parts = {}
+    for _, g in ipairs(order) do
+        table.insert(parts, "**" .. g.vendor .. "**\n\n" .. table.concat(g.docs, "\n\n"))
+    end
+    return table.concat(parts, "\n\n---\n\n")
 end
 
 return utils
