@@ -53,8 +53,29 @@ html_css.setup = function(opts)
             if #sources <= 0 and #html_data.raw_text == 0 then return end
 
             if #html_data.raw_text > 0 then
-                local css_data = require("html-css.parsers.css").setup(html_data.raw_text, true)
-                cache:update("buffer://" .. args.file, css_data)
+                local css_data = { class = {}, id = {}, imports = {} }
+                for _, blk in ipairs(html_data.inline) do
+                    local d = require("html-css.parsers.css").setup(blk.text, true)
+                    for _, list in ipairs({ d.class, d.id }) do
+                        for _, item in ipairs(list) do
+                            for _, pos in ipairs(item.range and { item.range.start, item.range["end"] } or {}) do
+                                if pos.line == 0 then pos.character = pos.character + blk.col end
+                                pos.line = pos.line + blk.row
+                            end
+                        end
+                    end
+                    vim.list_extend(css_data.class, d.class)
+                    vim.list_extend(css_data.id, d.id)
+                    vim.list_extend(css_data.imports, d.imports)
+                end
+                local key = "buffer://" .. args.file
+                cache:update(key, css_data)
+                local real = vim.api.nvim_buf_get_name(args.buf)
+                for _, kind in ipairs({ "classes", "ids" }) do
+                    for _, item in ipairs(cache._sources[key][kind]) do
+                        item.source_name = real
+                    end
+                end
                 if #css_data.imports > 0 then
                     for _, imp in pairs(css_data.imports) do
                         table.insert(sources, imp)

@@ -45,7 +45,7 @@ html.setup = function(bufnr)
 
     local root, query = utils.parse(html.lang, html.query, bufnr)
 
-    local data = { cdn = {}, raw_text = "" }
+    local data = { cdn = {}, raw_text = "", inline = {} }
 
     for _, match, _ in query:iter_matches(root, bufnr, 0, -1, { all = true }) do
         for id, nodes in pairs(match) do
@@ -54,7 +54,10 @@ html.setup = function(bufnr)
                 if name == "href_value" then
                     table.insert(data.cdn, ts.get_node_text(node, bufnr))
                 elseif name == "rw" then
-                    data.raw_text = data.raw_text .. ts.get_node_text(node, bufnr)
+                    local text = ts.get_node_text(node, bufnr)
+                    local sr, sc = node:range()
+                    table.insert(data.inline, { text = text, row = sr, col = sc })
+                    data.raw_text = data.raw_text .. text
                 elseif name == "import_value" then
                     table.insert(data.cdn, ts.get_node_text(node, bufnr))
                 end
