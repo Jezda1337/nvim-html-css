@@ -21,10 +21,10 @@ function fetcher:_fetch_remote(source, notify)
         return
     end
 
-    vim.system({ "curl", "--fail", "-L", "--max-time10", "10", source }, { text = true }, function(out)
+    vim.system({ "curl", "-sS", "--fail", "-L", "--max-time", "10", source }, { text = true }, function(out)
         if out.code ~= 0 then
             vim.schedule(function()
-                vim.notify("Failt to fetch: " .. source, vim.log.levels.ERROR)
+                vim.notify(("fetch failed (%d): %s"):format(out.code, out.stderr), vim.log.levels.ERROR)
             end)
             return
         end
