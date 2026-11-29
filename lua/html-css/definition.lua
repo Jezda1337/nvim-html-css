@@ -75,6 +75,7 @@ local function get_selector(word)
 end
 
 ---@param opts Definition
+---@param bufnr integer
 function definition.setup(opts, bufnr)
     bufnr = bufnr or 0
     vim.keymap.set("n", opts.bind, function()
@@ -86,7 +87,7 @@ function definition.setup(opts, bufnr)
             -- i need to find out a fallback
             vim.lsp.buf.definition()
         end
-    end, { noremap = true, silent = true, buf = bufnr })
+    end, { silent = true, buffer = bufnr, desc = "html-css: definition" })
 end
 
 return definition
