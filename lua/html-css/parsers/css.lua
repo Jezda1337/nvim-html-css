@@ -75,6 +75,18 @@ css.query = [[
          )
       )
   ) @media_statement)
+
+  ((stylesheet
+     (import_statement
+       (string_value (_) @value)
+       (#not-lua-match? @value "^tailwind")
+       (#not-lua-match? @value "^tw%-"))))
+  ((stylesheet
+     (import_statement
+       (call_expression (function_name)
+         (arguments (string_value (_) @value)
+           (#not-lua-match? @value "^tailwind")
+           (#not-lua-match? @value "^tw%-"))))))
 ]]
 
 css.setup = function(stdout, withLocation)

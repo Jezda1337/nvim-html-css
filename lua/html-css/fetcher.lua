@@ -93,7 +93,7 @@ function fetcher:_process_imports(imports, bufnr, notify, base_dir)
         end
     end
 
-    if bufnr then
+    if bufnr and cache._buffers[bufnr] then
         for src, _ in pairs(cache._buffers[bufnr]._sources or {}) do
             table.insert(sources, src)
         end
