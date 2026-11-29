@@ -62,9 +62,9 @@ local function get_block(word, opts)
 end
 
 ---@param opts Hover
-function hover.setup(opts)
+function hover.setup(opts, bufnr)
     vim.opt.iskeyword:append("-")
-
+    bufnr = bufnr or 0
     vim.keymap.set("n", opts.bind, function()
         local word = vim.fn.expand("<cword>")
         if not get_block(word, opts) then
@@ -72,7 +72,7 @@ function hover.setup(opts)
             -- i need to find out a fallback
             vim.lsp.buf.hover()
         end
-    end, { noremap = true, silent = true })
+    end, { noremap = true, silent = true, buf = bufnr })
 end
 
 return hover

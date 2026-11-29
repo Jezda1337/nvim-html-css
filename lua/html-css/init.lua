@@ -112,12 +112,20 @@ html_css.setup = function(opts)
     })
 
     -- Handlers
-    if opts.handlers.definition then
-        require("html-css.definition").setup(opts.handlers.definition)
-    end
-    if opts.handlers.hover then
-        require("html-css.hover").setup(opts.handlers.hover)
-    end
+    vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+        group = vim.api.nvim_create_augroup("html-css-handlers", { clear = true }),
+        pattern = vim.tbl_map(function(ext) return "*." .. ext end, opts.enable_on),
+        callback = function(args)
+            if opts.handlers.definition then
+                require("html-css.definition").setup(opts.handlers.definition, args.buf)
+            end
+            if opts.handlers.hover then
+                vim.api.nvim_buf_call(args.buf, function()
+                    require("html-css.hover").setup(opts.handlers.hover, args.buf)
+                end)
+            end
+        end,
+    })
 
     -- Peek
     if opts.peek.enabled then

@@ -75,7 +75,8 @@ local function get_selector(word)
 end
 
 ---@param opts Definition
-function definition.setup(opts)
+function definition.setup(opts, bufnr)
+    bufnr = bufnr or 0
     vim.keymap.set("n", opts.bind, function()
         local word = vim.fn.expand("<cword>")
 
@@ -85,7 +86,7 @@ function definition.setup(opts)
             -- i need to find out a fallback
             vim.lsp.buf.definition()
         end
-    end, { noremap = true, silent = true })
+    end, { noremap = true, silent = true, buf = bufnr })
 end
 
 return definition
