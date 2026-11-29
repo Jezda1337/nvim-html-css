@@ -76,6 +76,8 @@ css.query = [[
       )
   ) @media_statement)
 
+  (rule_set (selectors) @selectors (block) @block)
+
   ((stylesheet
      (import_statement
        (string_value (_) @value)
@@ -89,90 +91,62 @@ css.query = [[
            (#not-lua-match? @value "^tw%-"))))))
 ]]
 
+local function media_of(node, src)
+    local p = node:parent()
+    while p do
+        if p:type() == "media_statement" then
+            local parts = {}
+            for child in p:iter_children() do
+                if child:type() ~= "block" then
+                    local t = ts.get_node_text(child, src)
+                    if t ~= "@media" then table.insert(parts, t) end
+                end
+            end
+            return vim.trim(table.concat(parts, " "))
+        end
+        p = p:parent()
+    end
+end
+
+local function find_names(node, out)
+    for child in node:iter_children() do
+        local t = child:type()
+        if t == "class_name" or t == "id_name" then table.insert(out, child) end
+        find_names(child, out)
+    end
+end
+
 css.setup = function(stdout, withLocation)
     local root, query = utils.string_parse(css.lang, css.query, stdout)
-    ---@type CSS_Data
-    local css_data = {
-        imports = {},
-        class = {},
-        id = {},
-    }
+    local css_data = { imports = {}, class = {}, id = {} }
 
-    for _, match, _ in query:iter_matches(root, stdout, 0, -1, { all = true }) do
-        local media = nil
-        for id, nodes in pairs(match) do
-            if query.captures[id] == "media_statement" then
-                local media_node = nodes[1]
-                local parts = {}
-                for child in media_node:iter_children() do
-                    local ctype = child:type()
-                    if ctype ~= "block" then
-                        local text = ts.get_node_text(child, stdout)
-                        if text ~= "@media" then
-                            table.insert(parts, text)
-                        end
-                    end
-                end
-                media = table.concat(parts, " ")
-                media = media:gsub("^%s+", ""):gsub("%s+$", "")
-                break
-            end
-        end
-
+    for _, match in query:iter_matches(root, stdout, 0, -1, { all = true }) do
+        local sel, block
         for id, nodes in pairs(match) do
             local name = query.captures[id]
-            for _, node in ipairs(nodes) do
-                local start_row, start_col, end_row, end_col = node:range()
+            if name == "selectors" then sel = nodes[1]
+            elseif name == "block" then block = nodes[1]
+            elseif name == "value" then table.insert(css_data.imports, ts.get_node_text(nodes[1], stdout)) end
+        end
 
-                if name == "class_name" then
-                    table.insert(css_data.class, {
-                        type = "class",
-                        label = ts.get_node_text(node, stdout),
-                        -- The block capture is separate. We need to find which node corresponds to class_block in this match.
-                        -- In the query, @class_block is used.
-                        -- We can iterate match to find it.
-                        block = (function()
-                            for cid, cnodes in pairs(match) do
-                                if query.captures[cid] == "class_block" then
-                                    return ts.get_node_text(cnodes[1], stdout)
-                                end
-                            end
-                            return ""
-                        end)(),
-                        media = media,
-                        kind = 13,
-                        range = withLocation
-                                and {
-                                    start = { line = start_row, character = start_col },
-                                    ["end"] = { line = end_row, character = end_col },
-                                }
-                            or nil,
+        if sel and block then
+            local block_text = ts.get_node_text(block, stdout)
+            local media = media_of(sel, stdout)
+            local names, seen = {}, {}
+            find_names(sel, names)
+            for _, n in ipairs(names) do
+                local label = ts.get_node_text(n, stdout)
+                local kind = n:type() == "class_name" and "class" or "id"
+                if not seen[kind .. label] then
+                    seen[kind .. label] = true
+                    local sr, sc, er, ec = n:range()
+                    table.insert(css_data[kind], {
+                        type = kind, label = label, block = block_text, media = media, kind = 13,
+                        range = withLocation and {
+                            start = { line = sr, character = sc },
+                            ["end"] = { line = er, character = ec },
+                        } or nil,
                     })
-                end
-                if name == "id_name" then
-                    table.insert(css_data.id, {
-                        type = "id",
-                        label = ts.get_node_text(node, stdout),
-                        block = (function()
-                            for cid, cnodes in pairs(match) do
-                                if query.captures[cid] == "id_block" then
-                                    return ts.get_node_text(cnodes[1], stdout)
-                                end
-                            end
-                            return ""
-                        end)(),
-                        media = media,
-                        kind = 13,
-                        range = withLocation
-                                and {
-                                    start = { line = start_row, character = start_col },
-                                    ["end"] = { line = end_row, character = end_col },
-                                }
-                            or nil,
-                    })
-                end
-                if name == "value" then
-                    table.insert(css_data.imports, ts.get_node_text(node, stdout))
                 end
             end
         end
