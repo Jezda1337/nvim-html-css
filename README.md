@@ -99,13 +99,11 @@ In essence:
   opts = {
     enable_on = {
       "html",
-      "htmldjango",
       "tsx",
       "jsx",
       "erb",
       "svelte",
       "vue",
-      "blade",
       "php",
       "templ",
       "astro",
