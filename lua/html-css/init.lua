@@ -13,16 +13,24 @@ local html_css = {}
 
 ---@param opts Config
 html_css.setup = function(opts)
-    opts = vim.tbl_deep_extend("force", config, opts)
+    opts = vim.tbl_deep_extend("force", config, opts or {})
 
     -- manually load everything from plugin runtime
     -- this was the solution for the #44
     vim.cmd("runtime! plugin/**/*.{vim,lua}")
 
-    vim.opt.ex = true
-    local project_config_path = cwd .. "/" .. ".nvim.lua"
+    local project_config_path = cwd .. "/.nvim.lua"
     if utils.file_exists(project_config_path) then
-        dofile(project_config_path)
+        local src = vim.secure.read(project_config_path)
+        if src then
+            local chunk, err = loadstring(src, "@" .. project_config_path)
+            if chunk then
+                local ok, run_err = pcall(chunk)
+                if not ok then vim.notify(run_err, vim.log.levels.ERROR) end
+            else
+                vim.notify(err, vim.log.levels.ERROR)
+            end
+        end
         local project_config = vim.g.html_css or {}
         opts = vim.tbl_deep_extend("force", opts, project_config)
     end
