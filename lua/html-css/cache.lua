@@ -32,12 +32,14 @@ function cache:get_ids(bufnr)
     if not self._buffers[bufnr] then
         return {}
     end
-    
+
     local buffer_sources = self._buffers[bufnr]._sources or {}
     local ids = {}
 
     for src in pairs(buffer_sources) do
-        vim.list_extend(ids, self._sources[src].ids)
+        if self._sources[src] then
+            vim.list_extend(ids, self._sources[src].ids)
+        end
     end
 
     return ids
