@@ -64,7 +64,6 @@ end
 ---@param opts Hover
 ---@param bufnr integer
 function hover.setup(opts, bufnr)
-    vim.opt_local.iskeyword:append("-")
     bufnr = bufnr or 0
     vim.keymap.set("n", opts.bind, function()
         local word = vim.fn.expand("<cword>")
