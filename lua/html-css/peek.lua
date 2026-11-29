@@ -63,6 +63,9 @@ function M.open(cfg, filepath, range)
             vim.api.nvim_del_autocmd(au_id)
             au_id = nil
         end
+
+        pcall(vim.keymap.del, "n", "q", { buffer = bufnr })
+        pcall(vim.keymap.del, "n", "<Esc>", { buffer = bufnr })
     end
 
     for _, key in ipairs({ "q", "<Esc>" }) do
@@ -90,6 +93,9 @@ function M.open(cfg, filepath, range)
                 vim.api.nvim_del_autocmd(au_id)
                 au_id = nil
             end
+
+            pcall(vim.keymap.del, "n", "q", { buffer = bufnr })
+            pcall(vim.keymap.del, "n", "<Esc>", { buffer = bufnr })
         end,
     })
 
