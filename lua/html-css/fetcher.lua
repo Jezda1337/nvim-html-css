@@ -1,7 +1,10 @@
 local utils = require "html-css.utils"
 local cache = require "html-css.cache"
 
-local fetcher = {}
+local fetcher = {
+    _pending = {},
+    _failed = {},
+}
 
 ---@param source string
 ---@param bufnr integer
@@ -17,27 +20,21 @@ end
 ---@param source string
 ---@param notify boolean
 function fetcher:_fetch_remote(source, notify)
-    if cache:has_source(source) then
-        return
-    end
+    if cache:has_source(source) or self._pending[source] then return end
+    if self._failed[source] and os.time() - self._failed[source] < 300 then return end
+    self._pending[source] = true
 
     vim.system({ "curl", "-sS", "--fail", "-L", "--max-time", "10", source }, { text = true }, function(out)
-        if out.code ~= 0 then
-            vim.schedule(function()
-                vim.notify(("fetch failed (%d): %s"):format(out.code, out.stderr), vim.log.levels.ERROR)
-            end)
-            return
-        end
-
-        if notify then
-            vim.schedule(function()
-                vim.notify("GET: " .. source, vim.log.levels.INFO)
-            end)
-        end
-
         vim.schedule(function()
-            local css_data = require "html-css.parsers.css".setup(out.stdout, false)
-            cache:update(source, css_data)
+            self._pending[source] = nil
+            if out.code ~= 0 then
+                self._failed[source] = os.time()
+                vim.notify(("[html-css] couldn't fetch %s: %s"):format(source, vim.trim(out.stderr or "")), vim.log.levels.WARN)
+                return
+            end
+            self._failed[source] = nil
+            if notify then vim.notify("GET: " .. source, vim.log.levels.INFO) end
+            cache:update(source, require("html-css.parsers.css").setup(out.stdout, false))
         end)
     end)
 end
