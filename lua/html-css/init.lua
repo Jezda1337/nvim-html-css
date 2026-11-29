@@ -42,9 +42,7 @@ html_css.setup = function(opts)
             local html_data = require("html-css.parsers.html").setup(args.buf)
             local sources = vim.list_extend(html_data.cdn, opts.style_sheets)
 
-            if #sources <= 0 then
-                return
-            end
+            if #sources <= 0 then return end
 
             if #html_data.raw_text > 0 then
                 local css_data = require("html-css.parsers.css").setup(html_data.raw_text, true)
@@ -60,7 +58,7 @@ html_css.setup = function(opts)
             -- normalize and properly format the paths of local linked files
             for i = #sources, 1, -1 do
                 local src = sources[i]
-                if utils.is_local(src) then
+                if utils.is_local(src) and not src:match("^buffer://") then
                     -- Check if this source comes from user configuration (opts.style_sheets)
                     local is_from_config = false
                     for _, config_src in ipairs(opts.style_sheets) do
